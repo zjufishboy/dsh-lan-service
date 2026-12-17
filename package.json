@@ -1,0 +1,74 @@
+{
+  "name": "@zjufishboy/dsh-lan-service",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness plugin that forwards the local DSH Web service to the LAN and adds a QR-code entry page to Settings.",
+  "license": "MIT",
+  "author": "zjufishboy",
+  "homepage": "https://github.com/zjufishboy/dsh-lan-service#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjufishboy/dsh-lan-service.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zjufishboy/dsh-lan-service/issues"
+  },
+  "packageManager": "pnpm@10.31.0",
+  "type": "module",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "lan",
+    "qrcode",
+    "reverse-proxy"
+  ],
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-isolation=none tests/network.test.ts tests/trust.test.ts tests/portal.test.ts tests/gateway.test.ts tests/client-bundle.test.ts tests/package-metadata.test.ts",
+    "check": "pnpm typecheck && pnpm build && pnpm test",
+    "prepack": "pnpm build"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.2.1",
+    "@deepseek-ai/schemastery": "^3.20.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "esbuild": "^0.28.2",
+    "qrcode-generator": "^2.0.4",
+    "typescript": "^5.9.3"
+  }
+}

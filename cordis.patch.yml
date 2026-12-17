@@ -1,0 +1,7 @@
+# The LAN service row. All configuration fields have schema defaults
+# (disabled, port 3081, automatic LAN address selection); enable the service
+# from Settings -> LAN service or edit the row in your profile patch.
+- insert:
+    - id: lan-service
+      name: '@zjufishboy/dsh-lan-service'
+      config: {}

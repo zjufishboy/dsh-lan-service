@@ -1,0 +1,9 @@
+packages:
+  - .
+
+# A flat node_modules tree keeps the checked-out project usable on Windows
+# without relying on junctions for optional native packages such as esbuild.
+nodeLinker: hoisted
+
+onlyBuiltDependencies:
+  - esbuild
