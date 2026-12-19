@@ -1,7 +1,7 @@
 {
   "name": "@zjufishboy/dsh-lan-service",
-  "version": "0.1.0",
-  "description": "DeepSeek Harness plugin that forwards the local DSH Web service to the LAN and adds a QR-code entry page to Settings.",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness plugin for LAN access and optional FRP remote access, with QR entry pages and local-only login logs.",
   "license": "MIT",
   "author": "zjufishboy",
   "homepage": "https://github.com/zjufishboy/dsh-lan-service#readme",
@@ -19,6 +19,8 @@
     "dsh",
     "dsh-plugin",
     "lan",
+    "frp",
+    "remote-access",
     "qrcode",
     "reverse-proxy"
   ],
@@ -58,7 +60,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-isolation=none tests/network.test.ts tests/trust.test.ts tests/portal.test.ts tests/gateway.test.ts tests/client-bundle.test.ts tests/package-metadata.test.ts",
+    "test": "node --test --test-isolation=none tests/network.test.ts tests/trust.test.ts tests/portal.test.ts tests/gateway.test.ts tests/remote-gateway.test.ts tests/remote-portal.test.ts tests/audit.test.ts tests/client-bundle.test.ts tests/package-metadata.test.ts",
     "check": "pnpm typecheck && pnpm build && pnpm test",
     "prepack": "pnpm build"
   },

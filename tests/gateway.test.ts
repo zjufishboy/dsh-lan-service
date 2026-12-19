@@ -125,7 +125,7 @@ test('LAN gateway proxies HTTP, SSE and upgrades with Host/Origin admission', as
   const lanAddress = '192.168.50.10'
   let lanPort = 0
   const gateway = new LanGateway(new URL(`http://127.0.0.1:${targetPort}`), {
-    isHostAllowed: host => host === `${lanAddress}:${lanPort}` || host === `127.0.0.1:${lanPort}`,
+    isLanHostAllowed: host => host === `${lanAddress}:${lanPort}` || host === `127.0.0.1:${lanPort}`,
     renderPortal: () => ({
       statusCode: 200,
       body: '<!doctype html><p>portal</p>',

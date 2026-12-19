@@ -16,3 +16,15 @@ export const ENTRY_PATH = '/lan/' as const
 /** Exact Host Fetch routes (authenticated, owner-only). */
 export const API_STATE_PATH = '/api/lan-service/state' as const
 export const API_CONFIG_PATH = '/api/lan-service/config' as const
+export const API_LOGS_PATH = '/api/lan-service/logs' as const
+export const API_LOGS_CLEAR_PATH = '/api/lan-service/logs/clear' as const
+
+/** Public FRP entry: a manual-token page, and the form endpoint it posts to. */
+export const REMOTE_ENTRY_PATH = '/remote/' as const
+export const REMOTE_AUTH_PATH = '/remote/auth' as const
+
+/** DSH credential record holding the frps auth token (never returned to the browser). */
+export const FRP_CREDENTIAL_KEY = 'lan-service/frp-token' as const
+
+/** frpc proxy name. Kept stable so frps replaces a stale registration after a reconnect. */
+export const FRP_PROXY_NAME = 'dsh-lan-service' as const

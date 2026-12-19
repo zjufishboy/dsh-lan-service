@@ -61,7 +61,7 @@ export function isLanHostAllowed(
  * the received Host. Mirrors the important parts of DSH's browser-trust fence
  * for the authority this plugin adds.
  */
-export function isSafeBrowserRequest(headers: HeaderSource): boolean {
+export function isSafeBrowserRequest(headers: HeaderSource, expectedScheme: 'http' | 'https' = 'http'): boolean {
   const fetchSite = readHeader(headers, 'sec-fetch-site')?.toLowerCase()
   if (fetchSite === 'cross-site') return false
   const origin = readHeader(headers, 'origin')
@@ -76,7 +76,7 @@ export function isSafeBrowserRequest(headers: HeaderSource): boolean {
   } catch {
     return false
   }
-  if (originUrl.protocol !== 'http:') return false
+  if (originUrl.protocol !== `${expectedScheme}:`) return false
   if (originUrl.username !== '' || originUrl.password !== '') return false
   return originUrl.host.toLowerCase() === hostUrl.host.toLowerCase()
 }

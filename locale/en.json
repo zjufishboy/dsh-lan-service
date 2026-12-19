@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "LAN service",
-    "description": "Forward the DSH Web service to your local network from Settings → LAN service. Enable the checkbox to start a LAN gateway and show a QR code for a parameter-free intermediate page; a phone that scans it taps one button to sign in and enter DSH. HTTP, streaming responses, and WebSockets are relayed. Requires DSH to listen over its default plain HTTP; keep it on trusted networks. Disabled by default."
+    "description": "Expose DSH from Settings → LAN service: a LAN gateway with a one-tap entry page and QR, plus optional FRP remote access through your frps server. The public /remote/ page never embeds a token and requires manual DSH token entry; logs are viewable only locally or on the LAN. HTTP, streaming responses, and WebSockets are relayed. Requires DSH plain HTTP; disabled by default."
   }
 }

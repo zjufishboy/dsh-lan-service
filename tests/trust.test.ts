@@ -34,4 +34,10 @@ test('isSafeBrowserRequest rejects cross-site and mismatched origins but allows 
   assert.equal(isSafeBrowserRequest({
     host: '192.168.31.78:3081', origin: 'http://192.168.31.78:3081', 'sec-fetch-site': 'cross-site',
   }), false)
+  assert.equal(isSafeBrowserRequest({
+    host: '106.15.2.253', origin: 'https://106.15.2.253',
+  }, 'https'), true)
+  assert.equal(isSafeBrowserRequest({
+    host: '106.15.2.253', origin: 'http://106.15.2.253',
+  }, 'https'), false)
 })
