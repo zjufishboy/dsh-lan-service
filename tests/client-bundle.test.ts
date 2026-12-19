@@ -68,7 +68,7 @@ test('built client registers the lazy factory and the LAN service settings secti
   moduleExports?.apply(ctx)
   assert.deepEqual(calls, [
     ['effect', 'lan-service: locale dictionaries'],
-    ['locale.register', 'lanService', 81, 81],
+    ['locale.register', 'lanService', 82, 82],
     ['slots.inject', 'settings.section'],
     ['slots.register', 'settings.section', 'lan-service', true, 'lanService:nav'],
     ['slots.inject', 'settings.section.icon'],

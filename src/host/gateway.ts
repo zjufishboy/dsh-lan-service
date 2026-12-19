@@ -20,7 +20,7 @@ export interface PortalResponse {
 }
 
 export interface RemoteGatewayOptions {
-  /** Exact public host[:port] (lowercase, default :443 removed), e.g. 106.15.2.253. */
+  /** Exact public host[:port] (lowercase, default :443 removed), e.g. dsh.example.com. */
   readonly host: string
   readonly renderPage: (request: IncomingMessage, error?: RemotePortalError) => PortalResponse
 }
@@ -283,6 +283,26 @@ export class LanGateway {
   }
 
   private serveRemoteRequest(request: IncomingMessage, response: ServerResponse, pathname: string): void {
+    const requestUrl = new URL(request.url ?? '/', 'http://gateway.invalid')
+    if (requestUrl.searchParams.has('token')) {
+      // Public direct-token links are forbidden: the token must never reach
+      // DSH from the public authority as a query parameter. LAN direct links
+      // and the manual POST /remote/auth exchange are separate code paths.
+      this.record({
+        sourceIp: this.sourceIpFor(request, 'remote'),
+        host: request.headers.host ?? this.deps.remote?.host ?? '',
+        event: 'direct_login_blocked',
+        detail: 'query_token_disabled_on_public_entry',
+      })
+      const method = (request.method ?? 'GET').toUpperCase()
+      if (method === 'GET' || method === 'HEAD') {
+        response.writeHead(303, { location: '/remote/', 'cache-control': 'no-store', 'content-length': 0 })
+        response.end()
+      } else {
+        this.respond(response, 403, 'Token query login is disabled on the public entry. Use the /remote/ form.\n')
+      }
+      return
+    }
     if (pathname === '/remote') {
       response.writeHead(308, { location: '/remote/', 'cache-control': 'no-store', 'content-length': 0 })
       response.end()
@@ -510,27 +530,7 @@ export class LanGateway {
       headers: stripHeaders(request.headers, excluded),
     }
 
-    let directToken = false
-    if (kind === 'remote') {
-      try {
-        const requestUrl = new URL(request.url ?? '/', 'http://gateway.invalid')
-        directToken = requestUrl.pathname === '/' && requestUrl.searchParams.has('token')
-      } catch { /* malformed URL falls through to DSH */ }
-    }
-
     const upstreamRequest = http.request(options, (upstreamResponse) => {
-      if (directToken) {
-        const status = upstreamResponse.statusCode ?? 0
-        const rawCookies = upstreamResponse.headers['set-cookie'] ?? []
-        const cookies = Array.isArray(rawCookies) ? rawCookies : [rawCookies]
-        const success = status >= 300 && status < 400 && cookies.some(cookie => cookie.includes('dsh-auth-'))
-        this.record({
-          sourceIp: this.sourceIpFor(request, 'remote'),
-          host: request.headers.host ?? this.deps.remote?.host ?? '',
-          event: success ? 'direct_login_success' : 'direct_login_failed',
-          detail: success ? 'direct_token' : `status_${String(status)}`,
-        })
-      }
       if (response.destroyed) {
         upstreamResponse.resume()
         return

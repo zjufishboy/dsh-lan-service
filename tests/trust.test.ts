@@ -3,16 +3,16 @@ import test from 'node:test'
 import { isLanHostAllowed, isSafeBrowserRequest, isSafeGatewayRequest, readHeader } from '../src/host/trust.ts'
 
 test('isLanHostAllowed accepts only the LAN address or allowed loopback on the exact port', () => {
-  assert.equal(isLanHostAllowed('192.168.31.78:3081', '192.168.31.78', 3081), true)
-  assert.equal(isLanHostAllowed('192.168.31.78:9999', '192.168.31.78', 3081), false)
-  assert.equal(isLanHostAllowed('192.168.31.79:3081', '192.168.31.78', 3081), false)
-  assert.equal(isLanHostAllowed('127.0.0.1:3081', '192.168.31.78', 3081), true)
-  assert.equal(isLanHostAllowed('localhost:3081', '192.168.31.78', 3081), true)
-  assert.equal(isLanHostAllowed('127.0.0.1:3081', '192.168.31.78', 3081, false), false)
-  assert.equal(isLanHostAllowed('[::1]:3081', '192.168.31.78', 3081), true)
-  assert.equal(isLanHostAllowed('evil.example:3081', '192.168.31.78', 3081), false)
-  assert.equal(isLanHostAllowed('192.168.31.78:3081/path', '192.168.31.78', 3081), false)
-  assert.equal(isLanHostAllowed(undefined, '192.168.31.78', 3081), false)
+  assert.equal(isLanHostAllowed('192.168.1.20:3081', '192.168.1.20', 3081), true)
+  assert.equal(isLanHostAllowed('192.168.1.20:9999', '192.168.1.20', 3081), false)
+  assert.equal(isLanHostAllowed('192.168.31.79:3081', '192.168.1.20', 3081), false)
+  assert.equal(isLanHostAllowed('127.0.0.1:3081', '192.168.1.20', 3081), true)
+  assert.equal(isLanHostAllowed('localhost:3081', '192.168.1.20', 3081), true)
+  assert.equal(isLanHostAllowed('127.0.0.1:3081', '192.168.1.20', 3081, false), false)
+  assert.equal(isLanHostAllowed('[::1]:3081', '192.168.1.20', 3081), true)
+  assert.equal(isLanHostAllowed('evil.example:3081', '192.168.1.20', 3081), false)
+  assert.equal(isLanHostAllowed('192.168.1.20:3081/path', '192.168.1.20', 3081), false)
+  assert.equal(isLanHostAllowed(undefined, '192.168.1.20', 3081), false)
 })
 
 test('readHeader reads both Fetch Headers and Node-style records', () => {
@@ -23,27 +23,27 @@ test('readHeader reads both Fetch Headers and Node-style records', () => {
 })
 
 test('isSafeBrowserRequest rejects cross-site and mismatched origins but allows plain requests', () => {
-  assert.equal(isSafeBrowserRequest({ host: '192.168.31.78:3081' }), true)
-  assert.equal(isSafeBrowserRequest({ host: '192.168.31.78:3081', origin: 'http://192.168.31.78:3081' }), true)
+  assert.equal(isSafeBrowserRequest({ host: '192.168.1.20:3081' }), true)
+  assert.equal(isSafeBrowserRequest({ host: '192.168.1.20:3081', origin: 'http://192.168.1.20:3081' }), true)
   assert.equal(isSafeBrowserRequest({
-    host: '192.168.31.78:3081', origin: 'http://192.168.31.78:3081', 'sec-fetch-site': 'same-origin',
+    host: '192.168.1.20:3081', origin: 'http://192.168.1.20:3081', 'sec-fetch-site': 'same-origin',
   }), true)
-  assert.equal(isSafeBrowserRequest({ host: '192.168.31.78:3081', origin: 'http://evil.example' }), false)
-  assert.equal(isSafeBrowserRequest({ host: '192.168.31.78:3081', origin: 'https://192.168.31.78:3081' }), false)
-  assert.equal(isSafeBrowserRequest({ host: '192.168.31.78:3081', origin: 'null' }), false)
+  assert.equal(isSafeBrowserRequest({ host: '192.168.1.20:3081', origin: 'http://evil.example' }), false)
+  assert.equal(isSafeBrowserRequest({ host: '192.168.1.20:3081', origin: 'https://192.168.1.20:3081' }), false)
+  assert.equal(isSafeBrowserRequest({ host: '192.168.1.20:3081', origin: 'null' }), false)
   assert.equal(isSafeBrowserRequest({
-    host: '192.168.31.78:3081', origin: 'http://192.168.31.78:3081', 'sec-fetch-site': 'cross-site',
+    host: '192.168.1.20:3081', origin: 'http://192.168.1.20:3081', 'sec-fetch-site': 'cross-site',
   }), false)
   assert.equal(isSafeBrowserRequest({
-    host: '106.15.2.253', origin: 'https://106.15.2.253',
+    host: '203.0.113.10', origin: 'https://203.0.113.10',
   }, 'https'), true)
   assert.equal(isSafeBrowserRequest({
-    host: '106.15.2.253', origin: 'http://106.15.2.253',
+    host: '203.0.113.10', origin: 'http://203.0.113.10',
   }, 'https'), false)
 })
 
 test('entry-portal navigations from a QR scanner or external link are allowed without weakening APIs', () => {
-  const crossSite = { host: '106.15.2.253', 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' }
+  const crossSite = { host: '203.0.113.10', 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' }
   assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/remote/'), true)
   assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/remote'), true)
   assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'HEAD', '/remote/'), true)
@@ -52,7 +52,7 @@ test('entry-portal navigations from a QR scanner or external link are allowed wi
   // Chrome sends this on our no-referrer form: same-origin Fetch Metadata but
   // an opaque Origin value. Only the exact remote auth POST gets this exception.
   const noReferrerForm = {
-    host: '106.15.2.253', origin: 'null', 'sec-fetch-site': 'same-origin',
+    host: '203.0.113.10', origin: 'null', 'sec-fetch-site': 'same-origin',
     'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document',
   }
   assert.equal(isSafeGatewayRequest(noReferrerForm, 'https', 'remote', 'POST', '/remote/auth'), true)

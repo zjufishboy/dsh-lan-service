@@ -49,8 +49,8 @@
 - **多网卡选择**：自动优先选择 RFC 1918 私网 IPv4 地址（`192.168/16` → `10/8` → `172.16/12`），也可在设置页切换本机其他局域网地址；非私网地址会明确标注并显示风险提示。
 - **默认关闭、即时生效**：复选框状态通过 DSH 配置编辑器持久化；启用、停用、切换端口或地址都无需重启 DSH。
 - **可选 FRP 远程访问**：开关默认关闭，且与局域网开关独立。勾选后仅启动本地 `frpc` 子进程并连接你的 frps；取消勾选立即停止并关闭本地端口。DSH 或插件重载后，只要开关仍然勾选就会自动恢复 frpc。本插件不注册 Windows 服务，也不做开机自启动。
-- **公网手动令牌中间页**：公网二维码只指向 `https://<公网主机>/remote/`。该页面没有脚本、没有内嵌 token、不会自动提交或跳转，访问者必须手动粘贴 DSH 令牌或完整登录链接。直接访问 `https://<公网主机>/?token=…` 仍然允许。
-- **仅本机/局域网可见的访问日志**：记录中间页打开、手动令牌成功/失败、限流以及直接 `/?token=` 登录结果。日志不记录 token 或 Cookie；公网页面隐藏日志入口，公网 Host 访问日志 API 会被网关和 Host 路由两层拒绝（403）。
+- **公网手动令牌中间页**：公网二维码只指向 `https://<公网主机>/remote/`。该页面没有脚本、没有内嵌 token、不会自动提交或跳转，访问者必须手动粘贴 DSH 令牌或完整登录链接。公网入口**禁止直接使用 `?token=` 链接登录**：带 token 查询参数的公网请求在网关层被阻止并 303 跳回 `/remote/`，不会转发给 DSH；只有局域网入口保留直接 token 按钮流程。
+- **仅本机/局域网可见的访问日志**：记录中间页打开、手动令牌成功/失败、限流以及公网直接 token 尝试被阻止的事件。日志不记录 token 或 Cookie；公网页面隐藏日志入口，公网 Host 访问日志 API 会被网关和 Host 路由两层拒绝（403）。
 - **中英文界面**：设置页、插件元数据、中间页均支持中文与英文；中间页按 `Accept-Language` 自动选择语言。
 - **TypeScript 工程化**：严格类型检查、esbuild 构建、`node:test` 单元测试、GitHub Actions CI，以及可选的 DSH 插件详情元数据。
 
@@ -177,7 +177,7 @@ pnpm build
 2. 公网主机上需要部署好 frps、HTTPS 反向代理和证书。关键配置是：frps `bindPort = 7000`、`vhostHTTPPort = 18080`（只监听 `127.0.0.1`）、`auth.method = "token"`、`transport.tls.force = true`；Nginx 在 443 终止 TLS 后把 `/` 代理到 `http://127.0.0.1:18080`，保留 `Host`、`Upgrade`，并设置 `X-Real-IP $remote_addr`。对于仅用 IP 的公网入口，可用 Let's Encrypt IP 证书（`certbot certonly --ip-address … --preferred-profile shortlived`），无需域名。对外还需放行 frps 控制端口（示例为 TCP 7000）以及 80/443。
 3. 在设置页勾选远程开关后，插件会把生成的 frpc 配置写入本机 `$DSH_HOME/lan-service/frpc.runtime.toml`（best-effort `0600`，仅运行时存在，停用后删除），启动 frpc 并等待其输出 `start proxy success`。状态变为 **已连接** 后显示公网二维码，内容为 `https://<公网主机>/remote/`（无参数）。
 4. 访问者扫码后进入 `/remote/` 手动表单，必须输入 DSH 启动令牌，或粘贴完整登录链接（`https://…/?token=…`）。提交后网关在服务端向 DSH 兑换令牌，下发带 `HttpOnly; Secure; SameSite=Strict` 的 DSH 会话 Cookie，然后 303 到 `/`。
-5. 直接访问 `https://<公网主机>/?token=…` 仍然允许；成功或失败都会写入日志。手动表单的失败尝试按来源 IP 限流（10 次失败 / 10 分钟，成功会清零）。
+5. 公网直接访问 `https://<公网主机>/?token=…` 会被网关拦截并 303 跳回 `/remote/`，不会转发给 DSH，也不会建立会话；该尝试会以“直接 token 链接已被阻止”写入本地日志。手动表单的失败尝试按来源 IP 限流（10 次失败 / 10 分钟，成功会清零）。
 6. 取消勾选远程开关会立即停止 frpc，并关闭公网入口对应的本地网关（若局域网开关也关闭则端口一起释放）。DSH 正常重启或插件重载后，只要 `remoteEnabled` 仍为 `true`，网关和 frpc 会自动重新启动。
 
 **登录记录在哪里看？** 设置页下方的 **远程访问登录记录** 卡片只能从本机或局域网打开时显示；可刷新、清空。记录保存在 `$DSH_HOME/lan-service/access-log.jsonl`，最多保留 500 条，不含 token/Cookie。公网页面不请求日志 API；即使直接访问 Host 路由，公网 Host 也会得到 403。日志中的“来源 IP”在公网链路上取自 Nginx 写入的 `X-Real-IP`，而不是 frpc 看到的 `127.0.0.1`。
@@ -225,7 +225,7 @@ FRP 认证 token **不写入 profile 配置**，而是保存为 DSH 凭据记录
 - **仅在可信局域网使用**：不要在公共 Wi-Fi、不可信的企业网络或可被外部访问的网络上开启；用完请取消勾选。默认关闭。
 - **明文 HTTP**：局域网监听本身是 HTTP。令牌与 Cookie 会明文经过局域网；不推荐在不可信网络使用，也不要在中间页/浏览器中分享登录后的 URL。
 - **没有 TLS 局域网入口**：当前版本不提供 LAN 侧的 HTTPS。需要传输加密时请使用可信的专用网络/VPN，或等待后续版本。DSH 监听为 HTTPS 时网关明确拒绝启动（见“环境要求”）。
-- **Host/Origin 防护**：网关只接受 Host 与已选 LAN 地址（或回环地址）及端口匹配的请求，拒绝跨站 `Sec-Fetch-Site: cross-site` 和不同源的 `Origin`。扫码或从设置页外链打开 `/lan/`、`/remote/` 的顶层 GET/HEAD 导航以及直接 `/?token=` 登录 GET 是例外：浏览器会把手机相机扫码或跨站链接标为 `cross-site`，若一律拒绝会导致入口页 403；这些入口页本身是公开、无脚本的 HTML。所有 API、WebSocket 和 POST 表单仍要求严格同源。这降低 DNS rebinding/CSRF 风险，但不能替代网络层隔离。
+- **Host/Origin 防护**：网关只接受 Host 与已选 LAN 地址（或回环地址）及端口匹配的请求，拒绝跨站 `Sec-Fetch-Site: cross-site` 和不同源的 `Origin`。扫码或从设置页外链打开 `/lan/`、`/remote/` 的顶层 GET/HEAD 导航是例外：浏览器会把手机相机扫码或跨站链接标为 `cross-site`，若一律拒绝会导致入口页 403；这些入口页本身是公开、无脚本的 HTML。公网 Host 的直接 `/?token=` GET 会先被送到网关处理，然后强制重定向至 `/remote/`，不会转发给 DSH；所有 API、WebSocket 和 POST 表单仍要求严格同源。这降低 DNS rebinding/CSRF 风险，但不能替代网络层隔离。
 - **浏览器设备主动访问**：本插件不修改 DSH 的 `trustedHosts`、不写入其他插件配置，也不绕过 DSH 的认证；唯一新增的信任面是网关运行期间对自身 `IP:端口` 的 `webserver/authorize` 放行。
 - **仅 IPv4**：局域网地址发现仅支持非回环 IPv4 地址，忽略 `127.*`、`169.254.*` 与 IPv6。多个私网地址时自动排序，VPN/虚拟网卡可能也会出现在下拉列表中，请选择手机实际可达的地址。
 - **非私网地址警示**：不在 RFC 1918 私网范围内的 IPv4 地址（例如部分 VPN 网卡地址）仍可能作为可选地址出现，但下拉列表会将其标注为“非私网地址”，设置页会显示额外警示；只有确认该网络可信时才使用。
@@ -238,8 +238,8 @@ FRP 认证 token **不写入 profile 配置**，而是保存为 DSH 凭据记录
 ### FRP 远程访问的额外安全说明
 
 - **公网入口是所有者级入口**：`/remote/` 需要 DSH 启动令牌。该令牌在 DSH 进程重启前可重复使用，不是一次性邀请码；拿到它的人等同于所有者。请只在 HTTPS 下输入，不要通过聊天或公共设备传递。若不慎泄露，重启 DSH 使旧启动令牌失效。
-- **公网页面不内嵌 token**：`/remote/` 的 CSP 禁止脚本，表单通过 `POST /remote/auth` 提交；页面不输出 DSH 启动令牌，不做自动提交/自动跳转。直接 `/?token=…` 是用户明确允许的登录方式，无法阻止访问者把令牌放进自己浏览器的地址栏。
-- **扫码/外链与 CSRF**：入口页（`/lan/`、`/remote/`）与直接 `/?token=…` 的顶层 GET/HEAD 导航不会因 `Sec-Fetch-Site: cross-site` 被误拦；`POST /remote/auth`、全部 API 与 WebSocket 仍严格拒绝跨站标记和错误 `Origin`。
+- **公网页面不内嵌 token**：`/remote/` 的 CSP 禁止脚本，表单通过 `POST /remote/auth` 提交；页面不输出 DSH 启动令牌，不做自动提交/自动跳转。公网入口已在网关层禁止 `?token=` 直接登录：任何带 token 查询参数的公网请求都不会转发给 DSH，GET/HEAD 会 303 到 `/remote/`，其他方法返回 403；手动表单是公网唯一的登录方式，局域网网关的直接 token 流程不受影响。
+- **扫码/外链与 CSRF**：入口页（`/lan/`、`/remote/`）的顶层 GET/HEAD 导航不会因 `Sec-Fetch-Site: cross-site` 被误拦；公网直接 token GET 也会到达网关被重定向到 `/remote/`，但绝不会转发到 DSH；`POST /remote/auth`、全部 API 与 WebSocket 仍严格拒绝跨站标记和错误 `Origin`。
 - **令牌与 Cookie 不进入日志**：只记录事件类型、来源 IP、公网 Host 与短原因（如 `invalid_token`、`status_401`）。日志文件在本机 DSH 数据目录，公网 Host 的日志 API 返回 403；设置页在公网访问时隐藏日志卡片。日志包含来源 IP，属于访问者隐私数据，请按需清理。
 - **frps token 的保存**：token 存在 DSH credentials 记录中；启动 frpc 时才会写入本地运行时 TOML（仅运行期间存在，停用后尽力删除，含 token，请勿提交/分享该文件）。状态 API、README 和日志不包含该 token。
 - **IP 证书与 TLS**：公网 HTTPS 在 Nginx 终止；网关只接受公网 host 的 `https:` Origin，并给下游 DSH 会话 Cookie 补上 `Secure`。frpc 到 frps 的连接强制 TLS，但 frps 的认证 token 仍应使用高强度随机值并只保存在服务器和 DSH 凭据中。
@@ -335,7 +335,7 @@ pnpm check          # typecheck → build → test
 - **中间页**：中英文选择、无参数入口、按钮目标、HTML 转义、CSP 相关输出。
 - **网关**：真实本地 HTTP 服务，验证 Host/Cookie/Origin/请求体透传、`Set-Cookie` 多值、SSE 流式响应、WebSocket 升级隧道、拒绝错误 Host/Origin、停用时关闭升级连接。
 - **Client 构建产物**：在 Node `vm` 中执行 `lib/client.js`，验证懒加载工厂、注入声明的 `slots`/`locale`，以及 `settings.section` 与 `settings.section.icon` 的注册、双语词典数量。
-- **FRP 远程访问**：真实本地 HTTP 目标验证 `/remote/` 手动表单、完整登录链接解析、303 + `Secure` Cookie、错误/限流、直接 `/?token=` 日志、公网 Host 下 `/lan/` 404 与日志 API 403、跨源拒绝；审计日志的边界、持久化与损坏行容忍也有独立测试。
+- **FRP 远程访问**：真实本地 HTTP 目标验证 `/remote/` 手动表单、完整登录链接解析、303 + `Secure` Cookie、错误/限流、公网直接 `/?token=` 链接被阻止且不转发给 DSH、局域网仍允许直接 token 流程、公网 Host 下 `/lan/` 404 与日志 API 403、跨源拒绝；审计日志的边界、持久化与损坏行容忍也有独立测试。
 
 ### 兼容性说明
 

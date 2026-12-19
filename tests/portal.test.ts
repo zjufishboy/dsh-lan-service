@@ -11,11 +11,11 @@ test('languageFromAcceptLanguage picks Chinese or English', () => {
 })
 
 test('portal page is parameter-free until the button is used', () => {
-  const html = renderPortalPage({ token: 'launch token/with&chars', language: 'zh', host: '192.168.31.78:3081' })
+  const html = renderPortalPage({ token: 'launch token/with&chars', language: 'zh', host: '192.168.1.20:3081' })
   assert.match(html, /<html lang="zh-CN">/u)
   assert.match(html, /即将进入 DeepSeek Harness/u)
   assert.match(html, /href="\/\?token=launch%20token%2Fwith%26chars"/u)
-  assert.match(html, /http:\/\/192\.168\.31\.78:3081\//u)
+  assert.match(html, /http:\/\/192\.168\.1\.20:3081\//u)
   assert.match(html, /进入 DeepSeek Harness/u)
   assert.doesNotMatch(html, /<script/iu)
 })

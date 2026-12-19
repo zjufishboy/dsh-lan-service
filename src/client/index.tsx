@@ -108,6 +108,7 @@ const REMOTE_LOG_EVENTS: readonly RemoteAccessEvent[] = [
   'rate_limited',
   'direct_login_success',
   'direct_login_failed',
+  'direct_login_blocked',
 ]
 
 function isAccessLogEntry(value: unknown): value is RemoteAccessLogEntry {
@@ -372,12 +373,13 @@ const LOG_EVENT_KEYS: Record<RemoteAccessEvent, LanLocaleKey> = {
   rate_limited: 'logEventRateLimited',
   direct_login_success: 'logEventDirectLoginSuccess',
   direct_login_failed: 'logEventDirectLoginFailed',
+  direct_login_blocked: 'logEventDirectLoginBlocked',
 }
 
 function eventTone(event: RemoteAccessEvent): 'neutral' | 'success' | 'warning' | 'error' {
   if (event === 'login_success' || event === 'direct_login_success') return 'success'
   if (event === 'rate_limited') return 'warning'
-  if (event === 'login_failed' || event === 'direct_login_failed') return 'error'
+  if (event === 'login_failed' || event === 'direct_login_failed' || event === 'direct_login_blocked') return 'error'
   return 'neutral'
 }
 
@@ -697,7 +699,7 @@ export function LanServiceSettings({ t }: LanServiceSettingsProps): React.ReactE
                     type="url"
                     inputMode="url"
                     value={remoteForm.publicUrl}
-                    placeholder="https://106.15.2.253"
+                    placeholder="https://dsh.example.com"
                     disabled={busy || !state.writable}
                     spellCheck={false}
                     autoComplete="off"

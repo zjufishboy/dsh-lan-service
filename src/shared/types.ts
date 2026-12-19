@@ -101,6 +101,7 @@ export type RemoteAccessEvent =
   | 'rate_limited'
   | 'direct_login_success'
   | 'direct_login_failed'
+  | 'direct_login_blocked'
 
 export interface RemoteAccessLogEntry {
   readonly id: string

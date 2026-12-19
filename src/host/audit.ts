@@ -12,6 +12,7 @@ const EVENTS = new Set<RemoteAccessEvent>([
   'rate_limited',
   'direct_login_success',
   'direct_login_failed',
+  'direct_login_blocked',
 ])
 
 function isEntry(value: unknown): value is RemoteAccessLogEntry {

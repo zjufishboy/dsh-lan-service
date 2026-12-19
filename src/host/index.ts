@@ -63,7 +63,7 @@ export interface Config {
   remoteEnabled: Volatile<boolean>
   remoteServerAddr: Volatile<string>
   remoteServerPort: Volatile<number>
-  /** Public HTTPS origin of the FRP gateway, e.g. https://106.15.2.253. */
+  /** Public HTTPS origin of the FRP gateway, e.g. https://dsh.example.com. */
   remotePublicUrl: Volatile<string>
   /** Optional override for the frpc executable; empty uses DSH_HOME/lan-service/frpc/frpc. */
   remoteFrpcPath: Volatile<string>

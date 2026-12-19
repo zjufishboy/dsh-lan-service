@@ -5,7 +5,7 @@ import test from 'node:test'
 import { extractTokenInput, LanGateway, normalizePublicHost } from '../src/host/gateway.ts'
 import type { RemoteAccessLogInput } from '../src/host/audit.ts'
 
-const PUBLIC_HOST = '106.15.2.253'
+const PUBLIC_HOST = '203.0.113.10'
 
 interface RawResponse {
   status: number
@@ -47,7 +47,7 @@ function formHeaders(ip = '203.0.113.9'): Record<string, string> {
   }
 }
 
-test('public FRP authority: manual-token page, token exchange, direct-token logging, logs block', async (t) => {
+test('public FRP authority: manual-token page, token exchange, blocked direct-token links, logs block', async (t) => {
   const seen: Array<{ url: string | undefined; host: string | undefined }> = []
   const target = http.createServer((req, res) => {
     seen.push({ url: req.url, host: req.headers.host })
@@ -91,10 +91,10 @@ test('public FRP authority: manual-token page, token exchange, direct-token logg
 
   try {
     await t.test('helpers normalize public hosts and pasted login links', () => {
-      assert.equal(normalizePublicHost('106.15.2.253:443'), '106.15.2.253')
+      assert.equal(normalizePublicHost('203.0.113.10:443'), '203.0.113.10')
       assert.equal(normalizePublicHost('Example.COM:8443'), 'example.com:8443')
       assert.equal(extractTokenInput('abc123'), 'abc123')
-      assert.equal(extractTokenInput('https://106.15.2.253/?token=from-link&x=1'), 'from-link')
+      assert.equal(extractTokenInput('https://203.0.113.10/?token=from-link&x=1'), 'from-link')
       assert.equal(extractTokenInput('  '), null)
     })
 
@@ -141,9 +141,12 @@ test('public FRP authority: manual-token page, token exchange, direct-token logg
         body: 'token=good-token',
       })
       assert.equal(post.status, 403)
-      // A direct token login link is allowed even from a cross-site navigation.
+      // A direct token link from a cross-site navigation is redirected to the
+      // manual portal and never exchanged for a session.
       const direct = await request(port, { path: '/?token=good-token', headers: scannerHeaders })
       assert.equal(direct.status, 303)
+      assert.equal(direct.headers.location, '/remote/')
+      assert.equal(direct.headers['set-cookie'], undefined)
     })
 
     await t.test('public authority cannot open the LAN auto-login page or logs API', async () => {
@@ -243,17 +246,28 @@ test('public FRP authority: manual-token page, token exchange, direct-token logg
       assert.equal(audit.at(-1)?.detail, 'missing_token')
     })
 
-    await t.test('direct /?token=... is allowed and its success/failure is logged', async () => {
+    await t.test('direct /?token=... is blocked on the public authority and never forwarded to DSH', async () => {
+      const before = seen.length
       const good = await request(port, { path: '/?token=good-token', headers: publicHeaders })
       assert.equal(good.status, 303)
-      assert.match(String(good.headers['set-cookie']), /;\s*Secure/u)
-      assert.equal(audit.at(-1)?.event, 'direct_login_success')
-      assert.equal(JSON.stringify(audit).includes('good-token'), false)
+      assert.equal(good.headers.location, '/remote/')
+      assert.equal(good.headers['set-cookie'], undefined)
+      assert.equal(seen.length, before)
+      assert.equal(audit.at(-1)?.event, 'direct_login_blocked')
+      assert.equal(audit.at(-1)?.detail, 'query_token_disabled_on_public_entry')
 
-      const bad = await request(port, { path: '/?token=bad-token', headers: publicHeaders })
-      assert.equal(bad.status, 401)
-      assert.equal(audit.at(-1)?.event, 'direct_login_failed')
-      assert.equal(audit.at(-1)?.detail, 'status_401')
+      // The block covers every public path and method, not only the root GET.
+      const otherPath = await request(port, { path: '/echo?token=good-token', headers: publicHeaders })
+      assert.equal(otherPath.status, 303)
+      assert.equal(otherPath.headers.location, '/remote/')
+      assert.equal(seen.length, before)
+      const post = await request(port, {
+        method: 'POST', path: '/?token=good-token', headers: formHeaders('203.0.113.14'), body: '',
+      })
+      assert.equal(post.status, 403)
+      assert.equal(seen.length, before)
+      assert.equal(audit.at(-1)?.event, 'direct_login_blocked')
+      assert.equal(JSON.stringify(audit).includes('good-token'), false)
     })
 
     await t.test('repeated failures from one source IP are rate limited', async () => {

@@ -172,6 +172,13 @@ test('LAN gateway proxies HTTP, SSE and upgrades with Host/Origin admission', as
       assert.equal(scanned.status, 200)
     })
 
+    await t.test('LAN authority keeps direct /?token=... login links', async () => {
+      const response = await request(lanPort, { path: '/?token=lan-link', headers: { host } })
+      assert.equal(response.status, 200)
+      const echoed = JSON.parse(response.body) as Record<string, unknown>
+      assert.equal(echoed.url, '/?token=lan-link')
+    })
+
     await t.test('HTTP proxy preserves Host, Cookie, Origin, path and body', async () => {
       const response = await request(lanPort, {
         method: 'POST',

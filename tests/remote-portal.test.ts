@@ -3,7 +3,7 @@ import test from 'node:test'
 import { renderRemotePortalPage } from '../src/host/remote-portal.ts'
 
 test('public remote page is a blank manual-token form with no embedded token or script', () => {
-  const html = renderRemotePortalPage({ language: 'zh', host: '106.15.2.253', error: null })
+  const html = renderRemotePortalPage({ language: 'zh', host: '203.0.113.10', error: null })
   assert.match(html, /<html lang="zh-CN">/u)
   assert.match(html, /<form method="post" action="\/remote\/auth" autocomplete="off">/u)
   assert.match(html, /<input id="dsh-remote-token" name="token" type="password" required/u)

@@ -83,11 +83,12 @@ export function isSafeBrowserRequest(headers: HeaderSource, expectedScheme: 'htt
 
 /**
  * Browser-origin gate for a gateway request. Strict same-origin rules apply
- * everywhere except GET/HEAD navigations that open an entry portal or use a
- * direct token link. Those pages are intentionally reachable from a QR scanner
- * or an external link (browsers mark them `Sec-Fetch-Site: cross-site`), and
- * the portals themselves are public, script-free HTML. State-changing methods
- * and every API/WebSocket request keep the strict same-origin check.
+ * everywhere except GET/HEAD navigations that open an entry portal (and direct
+ * token links that the public gateway immediately blocks and redirects). Those
+ * top-level pages are intentionally reachable from a QR scanner or an external
+ * link (browsers mark them `Sec-Fetch-Site: cross-site`), and the portals
+ * themselves are public, script-free HTML. State-changing methods and every
+ * API/WebSocket request keep the strict same-origin check.
  */
 export function isSafeGatewayRequest(
   headers: HeaderSource,

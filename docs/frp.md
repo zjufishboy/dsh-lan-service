@@ -108,7 +108,7 @@ server {
 - 访问者打开 `/remote/` 后看到手动表单，需要输入 DSH 启动令牌或完整登录链接（例如 `https://dsh.example.com/?token=…`）。
 - 该页面不内嵌 token、不包含脚本、不会自动提交或自动跳转。
 - 提交有效令牌后，网关向 DSH 换取会话 Cookie（`HttpOnly`、`Secure`、`SameSite=Strict`），然后重定向到 `/`。
-- 直接访问 `https://dsh.example.com/?token=…` 仍然允许。
+- 公网入口禁止直接访问 `https://dsh.example.com/?token=…`：带 `token` 查询参数的公网请求在网关层被阻止，GET/HEAD 会 303 跳回 `/remote/`，不会转发给 DSH，也不会建立会话。只有局域网入口（启用时）保留直接 token 按钮流程。
 - DSH 启动令牌可在运行 DSH 的电脑上，从启动地址或本机设置页的登录链接中复制。它不是一次性令牌，在 DSH 进程重启前可重复使用；不要通过聊天或公共设备传递。
 - 使用新域名后，旧 IP 地址上的 DSH 登录 Cookie 不能复用，需要在域名下重新登录。
 
@@ -130,8 +130,9 @@ server {
 ## 7. 日志与安全提示
 
 - 只有在本机或局域网打开设置页时才能查看 **远程访问登录记录**；公网页面不显示该卡片，公网 Host 请求日志 API 会返回 403。
-- 日志记录打开中间页、令牌登录成功/失败、限流和直接 token 登录结果；不记录 token 或 Cookie。记录保存在 `$DSH_HOME/lan-service/access-log.jsonl`，最多保留 500 条。
+- 日志记录打开中间页、令牌登录成功/失败、限流以及公网直接 token 尝试被阻止的事件；不记录 token 或 Cookie。记录保存在 `$DSH_HOME/lan-service/access-log.jsonl`，最多保留 500 条。
 - 公网链路上的来源 IP 取自 Nginx 写入的 `X-Real-IP`。只应在受控反向代理之后运行，并确保 Nginx 覆盖该请求头。
+- 建议 Nginx 访问日志只记录 `$request_method $uri $server_protocol`（或等效脱敏），不要记录查询字符串；公网直接 token 链接已在插件层被阻止，但请求仍会先到达 Nginx，日志中不应留下 token。
 - 手动表单的失败尝试按来源 IP 限流：10 次失败/10 分钟，成功登录会清零。
 - 插件启动 frpc 时会生成本机运行时配置 `$DSH_HOME/lan-service/frpc.runtime.toml`，其中包含 frps 认证 token；该文件只在运行期间存在，停用后会尽力删除。不要提交或分享它，也不要把真实 token 写入本文档或仓库。
 - `auth.token` 和 DSH 启动令牌都是敏感凭据。请使用高强度随机 token，并按需清理访问日志。
