@@ -18,6 +18,7 @@ The plugin targets DSH Web profiles (`web`) with DSH's default launch-token sign
 
 ## Contents
 
+- [Documentation](#documentation)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Requirements](#requirements)
@@ -30,6 +31,12 @@ The plugin targets DSH Web profiles (`web`) with DSH's default launch-token sign
 - [Development](#development)
 - [Third-party licenses](#third-party-licenses)
 - [License](#license)
+
+## Documentation
+
+| Document | Language |
+| --- | --- |
+| [Configuring FRP remote access with dsh-lan-service](docs/frp.md) | Chinese |
 
 ## Features
 
@@ -135,7 +142,7 @@ Then install/link that directory in DSH as above. If it is already installed, re
 3. Once the gateway is running, the page shows a QR code, the **Entry page** URL, and an **Open entry page in this browser** link. The QR encodes only the parameter-free entry page, for example:
 
    ```text
-   http://192.168.31.78:3081/lan/
+   http://192.168.1.20:3081/lan/
    ```
 
 4. Scan it with a phone on the same LAN. The phone opens the **intermediate page**, which says “You are about to enter DeepSeek Harness” and shows an **Enter DeepSeek Harness** button.
@@ -158,16 +165,16 @@ Then install/link that directory in DSH as above. If it is already installed, re
 
 Remote access is **off by default** and independent of the LAN switch. Fill in the four items in the **FRP remote access** area, save, then tick **Enable remote access (FRP)**; the first tick also saves the current form.
 
-1. **FRP server address** — public IP or hostname of frps (this deployment uses `106.15.2.253`).
-2. **FRP control port** — frps `bindPort` (this deployment uses `7000`).
-3. **Public HTTPS URL** — e.g. `https://106.15.2.253`. It must be an `https://` origin with no path, query, or credentials.
+1. **FRP server address** — public IP or hostname of frps (for example `203.0.113.10`).
+2. **FRP control port** — frps `bindPort` (for example `7000`).
+3. **Public HTTPS URL** — e.g. `https://203.0.113.10`. It must be an `https://` origin with no path, query, or credentials.
 4. **FRP auth token** — must match frps `auth.token`. After saving, the UI only shows that one is stored and the state API never returns it.
 5. **frpc executable path** (optional) — leave empty for `$DSH_HOME/lan-service/frpc/frpc.exe` on Windows (`frpc` elsewhere), or enter the actual install path.
 
 How the connection works:
 
 1. Prepare `frpc` locally (verified with official `0.72.1`). The plugin **does not download** the executable; obtain it from the official release and check its checksum. Windows releases can be falsely flagged by Defender on some machines; if so, verify the SHA256 matches the official value and add only the **dedicated directory** as an exclusion, never disable real-time protection globally.
-2. The public host needs frps, an HTTPS reverse proxy and a certificate. The verified deployment uses frps `bindPort = 7000`, `vhostHTTPPort = 18080` bound to `127.0.0.1`, `auth.method = "token"`, `transport.tls.force = true`; Nginx terminates TLS on 443 and proxies `/` to `http://127.0.0.1:18080`, preserving `Host`/`Upgrade` and setting `X-Real-IP $remote_addr`. `106.15.2.253` uses a Let's Encrypt IP certificate (`certbot certonly --ip-address … --preferred-profile shortlived`), so no domain is needed. Open TCP 7000 (frps control) plus 80/443 in the cloud firewall.
+2. The public host needs frps, an HTTPS reverse proxy and a certificate. A typical deployment uses frps `bindPort = 7000`, `vhostHTTPPort = 18080` bound to `127.0.0.1`, `auth.method = "token"`, `transport.tls.force = true`; Nginx terminates TLS on 443 and proxies `/` to `http://127.0.0.1:18080`, preserving `Host`/`Upgrade` and setting `X-Real-IP $remote_addr`. For an IP-only public entry, a Let's Encrypt IP certificate (`certbot certonly --ip-address … --preferred-profile shortlived`) can be used, so no domain is needed. Open TCP 7000 (frps control) plus 80/443 in the cloud firewall.
 3. Ticking the remote switch writes a generated frpc config to local `$DSH_HOME/lan-service/frpc.runtime.toml` (best-effort `0600`, present only while running and removed on stop), starts frpc, and waits for its `start proxy success` output. Once the badge says **Connected**, a public QR code appears with payload `https://<public host>/remote/` (no parameters).
 4. After scanning, the visitor lands on the `/remote/` manual form and must enter a DSH launch token or paste a full login link (`https://…/?token=…`). The gateway exchanges the token server-side for a DSH session cookie marked `HttpOnly; Secure; SameSite=Strict`, then redirects 303 to `/`.
 5. Direct `https://<public host>/?token=…` links remain allowed; both success and failure are logged. Failed manual-form attempts are rate-limited per source IP (10 failures per 10 minutes; a success clears the counter).
@@ -189,9 +196,9 @@ Configuration lives on the `lan-service` plugin row and can be edited in the DSH
     port: 3081          # LAN listener port (1–65535)
     address: ""         # Preferred LAN IPv4 address; empty picks the primary automatically
     remoteEnabled: false             # Enable FRP remote access (written by the remote checkbox)
-    remoteServerAddr: ""             # frps address, e.g. 106.15.2.253
+    remoteServerAddr: ""             # frps address, e.g. 203.0.113.10
     remoteServerPort: 7000           # frps control port
-    remotePublicUrl: ""              # Public HTTPS origin, e.g. https://106.15.2.253
+    remotePublicUrl: ""              # Public HTTPS origin, e.g. https://203.0.113.10
     remoteFrpcPath: ""               # frpc path; empty uses the default
 ```
 
@@ -203,7 +210,7 @@ Configuration lives on the `lan-service` plugin row and can be edited in the DSH
 | `remoteEnabled` | `boolean` | `false` | Whether to run FRP remote access and start local frpc. Off by default. |
 | `remoteServerAddr` | `string` | `""` | Hostname or IP of frps. |
 | `remoteServerPort` | `integer` (1–65535) | `7000` | frps `bindPort`. |
-| `remotePublicUrl` | `string` | `""` | Public HTTPS origin, e.g. `https://106.15.2.253`. Must be `https://` without path or query. |
+| `remotePublicUrl` | `string` | `""` | Public HTTPS origin, e.g. `https://203.0.113.10`. Must be `https://` without path or query. |
 | `remoteFrpcPath` | `string` | `""` | frpc executable path; empty uses `$DSH_HOME/lan-service/frpc/frpc.exe` on Windows. |
 
 All fields are `volatile`: edits are persisted to the profile patch and act on the running instance (changing port/address rebuilds the listener). Even with `enabled: true`, a missing address or an unbindable port is reported as an explicit `error` and shown by its localized message in Settings.

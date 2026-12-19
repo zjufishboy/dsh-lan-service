@@ -18,6 +18,7 @@
 
 ## 目录
 
+- [文档](#文档)
 - [功能特性](#功能特性)
 - [工作原理](#工作原理)
 - [环境要求](#环境要求)
@@ -30,6 +31,12 @@
 - [开发](#开发)
 - [第三方许可](#第三方许可)
 - [许可证](#许可证)
+
+## 文档
+
+| 文档 | 语言 |
+| --- | --- |
+| [使用 dsh-lan-service 配置 FRP 远程访问](docs/frp.md) | 中文 |
 
 ## 功能特性
 
@@ -135,7 +142,7 @@ pnpm build
 3. 网关卡启动后，下方显示二维码、“中间页地址”和“在本机浏览器中打开中间页”的链接。二维码编码的就是不带任何查询参数的中间页地址，例如：
 
    ```text
-   http://192.168.31.78:3081/lan/
+   http://192.168.1.20:3081/lan/
    ```
 
 4. 用同一局域网内的手机相机或浏览器扫码。手机会打开 **中间页**，页面上显示“即将进入 DeepSeek Harness”和 **进入 DeepSeek Harness** 按钮。
@@ -158,16 +165,16 @@ pnpm build
 
 远程访问**默认关闭**，与局域网开关互相独立。在设置页“FRP 远程访问”区域填写下面四项后保存，再勾选 **开启远程访问（FRP）** 即可；首次勾选也会一并保存当前表单。
 
-1. **FRP 服务器地址**：frps 的公网 IP 或域名（本部署为 `106.15.2.253`）。
-2. **FRP 控制端口**：frps 的 `bindPort`（本部署为 `7000`）。
-3. **公网 HTTPS URL**：例如 `https://106.15.2.253`。必须是 `https://` 源地址，不能带路径、查询参数或账号信息。
+1. **FRP 服务器地址**：frps 的公网 IP 或域名（示例为 `203.0.113.10`）。
+2. **FRP 控制端口**：frps 的 `bindPort`（示例为 `7000`）。
+3. **公网 HTTPS URL**：例如 `https://203.0.113.10`。必须是 `https://` 源地址，不能带路径、查询参数或账号信息。
 4. **FRP 认证 token**：与 frps 的 `auth.token` 一致。保存后只显示“已保存”，状态 API 不会返回明文。
 5. **frpc 可执行文件路径**（可选）：留空使用 `$DSH_HOME/lan-service/frpc/frpc.exe`（非 Windows 为 `frpc`）；也可以填写实际安装路径。
 
 连接步骤：
 
 1. 本机需要准备 `frpc`（已验证官方 `0.72.1`）。插件**不会自动下载**可执行文件；请从官方发布渠道获取并核对校验值。Windows 发布包在某些机器上会被 Defender 误报，如需使用请只在确认 SHA256 与官方一致后把**专用目录**加入排除项，不要关闭整个实时防护。
-2. 公网主机上需要部署好 frps、HTTPS 反向代理和证书。本部署的关键配置是：frps `bindPort = 7000`、`vhostHTTPPort = 18080`（只监听 `127.0.0.1`）、`auth.method = "token"`、`transport.tls.force = true`；Nginx 在 443 终止 TLS 后把 `/` 代理到 `http://127.0.0.1:18080`，保留 `Host`、`Upgrade`，并设置 `X-Real-IP $remote_addr`。`106.15.2.253` 用的是 Let's Encrypt IP 证书（`certbot certonly --ip-address … --preferred-profile shortlived`），无需域名。对外还需放行 frps 控制端口（本部署为 TCP 7000）以及 80/443。
+2. 公网主机上需要部署好 frps、HTTPS 反向代理和证书。关键配置是：frps `bindPort = 7000`、`vhostHTTPPort = 18080`（只监听 `127.0.0.1`）、`auth.method = "token"`、`transport.tls.force = true`；Nginx 在 443 终止 TLS 后把 `/` 代理到 `http://127.0.0.1:18080`，保留 `Host`、`Upgrade`，并设置 `X-Real-IP $remote_addr`。对于仅用 IP 的公网入口，可用 Let's Encrypt IP 证书（`certbot certonly --ip-address … --preferred-profile shortlived`），无需域名。对外还需放行 frps 控制端口（示例为 TCP 7000）以及 80/443。
 3. 在设置页勾选远程开关后，插件会把生成的 frpc 配置写入本机 `$DSH_HOME/lan-service/frpc.runtime.toml`（best-effort `0600`，仅运行时存在，停用后删除），启动 frpc 并等待其输出 `start proxy success`。状态变为 **已连接** 后显示公网二维码，内容为 `https://<公网主机>/remote/`（无参数）。
 4. 访问者扫码后进入 `/remote/` 手动表单，必须输入 DSH 启动令牌，或粘贴完整登录链接（`https://…/?token=…`）。提交后网关在服务端向 DSH 兑换令牌，下发带 `HttpOnly; Secure; SameSite=Strict` 的 DSH 会话 Cookie，然后 303 到 `/`。
 5. 直接访问 `https://<公网主机>/?token=…` 仍然允许；成功或失败都会写入日志。手动表单的失败尝试按来源 IP 限流（10 次失败 / 10 分钟，成功会清零）。
@@ -189,9 +196,9 @@ pnpm build
     port: 3081          # 局域网监听端口（1–65535）
     address: ""         # 指定局域网 IPv4 地址；空字符串表示自动选择首选地址
     remoteEnabled: false             # 是否开启 FRP 远程访问（设置页远程复选框写入）
-    remoteServerAddr: ""             # frps 地址；例如 106.15.2.253
+    remoteServerAddr: ""             # frps 地址；例如 203.0.113.10
     remoteServerPort: 7000           # frps 控制端口
-    remotePublicUrl: ""              # 公网 HTTPS 源地址；例如 https://106.15.2.253
+    remotePublicUrl: ""              # 公网 HTTPS 源地址；例如 https://203.0.113.10
     remoteFrpcPath: ""               # frpc 路径；留空使用默认路径
 ```
 
@@ -203,7 +210,7 @@ pnpm build
 | `remoteEnabled` | `boolean` | `false` | 是否启用 FRP 远程访问并启动本地 frpc。默认关闭。 |
 | `remoteServerAddr` | `string` | `""` | frps 的主机名或 IP。 |
 | `remoteServerPort` | `integer`（1–65535） | `7000` | frps 的 `bindPort`。 |
-| `remotePublicUrl` | `string` | `""` | 公网 HTTPS 源地址，例如 `https://106.15.2.253`。只接受 `https://` 且不带路径/查询参数。 |
+| `remotePublicUrl` | `string` | `""` | 公网 HTTPS 源地址，例如 `https://203.0.113.10`。只接受 `https://` 且不带路径/查询参数。 |
 | `remoteFrpcPath` | `string` | `""` | frpc 可执行文件路径；留空使用 `$DSH_HOME/lan-service/frpc/frpc.exe`（Windows）。 |
 
 所有字段都是 `volatile`：修改会保存到 profile patch 并立即作用于当前运行实例（切换端口/地址会重建监听器）。即使 `enabled: true`，只要 `address` 不存在或端口无法绑定，状态中会给出明确 `error`，设置页按对应错误提示展示。
