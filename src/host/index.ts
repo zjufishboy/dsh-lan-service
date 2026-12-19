@@ -19,7 +19,7 @@ import { FrpcManager } from './frpc.ts'
 import { languageFromAcceptLanguage, renderPortalPage } from './portal.ts'
 import { renderRemotePortalPage } from './remote-portal.ts'
 import { buildLanUrl, chooseLanAddress, isLoopbackHostname, listLanAddresses } from './network.ts'
-import { isLanHostAllowed, isSafeBrowserRequest, readHeader } from './trust.ts'
+import { isLanHostAllowed, isSafeGatewayRequest, readHeader } from './trust.ts'
 import type {
   ConfigEditorLike,
   ConnectionTrustRequest,
@@ -627,7 +627,14 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     const kind = gateway.classifyAuthority(hostHeader)
     if (kind === null) return undefined
     try {
-      if (!isSafeBrowserRequest(request.headers, kind === 'remote' ? 'https' : 'http')) return { kind: 'deny', status: 403 }
+      const pathAndQuery = `${request.url.pathname}${request.url.search}`
+      if (!isSafeGatewayRequest(
+        request.headers,
+        kind === 'remote' ? 'https' : 'http',
+        kind,
+        request.method,
+        pathAndQuery,
+      )) return { kind: 'deny', status: 403 }
       if (policy === 'anonymous') return { kind: 'allow' }
       const facts: ConnectionTrustRequest = {
         headers: request.headers,

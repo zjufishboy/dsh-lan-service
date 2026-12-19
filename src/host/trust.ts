@@ -80,3 +80,34 @@ export function isSafeBrowserRequest(headers: HeaderSource, expectedScheme: 'htt
   if (originUrl.username !== '' || originUrl.password !== '') return false
   return originUrl.host.toLowerCase() === hostUrl.host.toLowerCase()
 }
+
+/**
+ * Browser-origin gate for a gateway request. Strict same-origin rules apply
+ * everywhere except GET/HEAD navigations that open an entry portal or use a
+ * direct token link. Those pages are intentionally reachable from a QR scanner
+ * or an external link (browsers mark them `Sec-Fetch-Site: cross-site`), and
+ * the portals themselves are public, script-free HTML. State-changing methods
+ * and every API/WebSocket request keep the strict same-origin check.
+ */
+export function isSafeGatewayRequest(
+  headers: HeaderSource,
+  expectedScheme: 'http' | 'https',
+  kind: 'lan' | 'remote',
+  method: string | undefined,
+  pathAndQuery: string,
+): boolean {
+  if (isSafeBrowserRequest(headers, expectedScheme)) return true
+  const upper = (method ?? 'GET').toUpperCase()
+  if (upper !== 'GET' && upper !== 'HEAD') return false
+  let url: URL
+  try {
+    url = new URL(pathAndQuery, 'http://gateway.invalid')
+  } catch {
+    return false
+  }
+  if (url.pathname === '/' && url.searchParams.has('token')) return true
+  if (kind === 'remote') {
+    return url.pathname === '/remote' || url.pathname === '/remote/' || url.pathname === '/remote/index.html'
+  }
+  return url.pathname === '/lan' || url.pathname === '/lan/' || url.pathname === '/lan/index.html'
+}

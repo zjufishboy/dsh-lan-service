@@ -7,7 +7,7 @@ import http from 'node:http'
 import { isIP } from 'node:net'
 import type { IncomingHttpHeaders, IncomingMessage, OutgoingHttpHeaders, RequestOptions, Server, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { isSafeBrowserRequest, readHeader } from './trust.ts'
+import { isSafeBrowserRequest, isSafeGatewayRequest, readHeader } from './trust.ts'
 import type { RemoteAccessLogInput } from './audit.ts'
 import type { RemotePortalError } from './remote-portal.ts'
 
@@ -235,11 +235,18 @@ export class LanGateway {
   private readonly onRequest = (request: IncomingMessage, response: ServerResponse): void => {
     try {
       const kind = this.classifyAuthority(request.headers.host)
-      if (kind === null || !isSafeBrowserRequest(request.headers, kind === 'remote' ? 'https' : 'http')) {
+      const requestUrl = new URL(request.url ?? '/', 'http://gateway.invalid')
+      if (kind === null || !isSafeGatewayRequest(
+        request.headers,
+        kind === 'remote' ? 'https' : 'http',
+        kind,
+        request.method,
+        request.url ?? '/',
+      )) {
         this.respond(response, 403, 'Forbidden\n')
         return
       }
-      const pathname = new URL(request.url ?? '/', 'http://gateway.invalid').pathname
+      const pathname = requestUrl.pathname
       if (kind === 'lan') {
         this.serveLanRequest(request, response, pathname)
         return

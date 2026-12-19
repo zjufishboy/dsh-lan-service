@@ -218,7 +218,7 @@ FRP 认证 token **不写入 profile 配置**，而是保存为 DSH 凭据记录
 - **仅在可信局域网使用**：不要在公共 Wi-Fi、不可信的企业网络或可被外部访问的网络上开启；用完请取消勾选。默认关闭。
 - **明文 HTTP**：局域网监听本身是 HTTP。令牌与 Cookie 会明文经过局域网；不推荐在不可信网络使用，也不要在中间页/浏览器中分享登录后的 URL。
 - **没有 TLS 局域网入口**：当前版本不提供 LAN 侧的 HTTPS。需要传输加密时请使用可信的专用网络/VPN，或等待后续版本。DSH 监听为 HTTPS 时网关明确拒绝启动（见“环境要求”）。
-- **Host/Origin 防护**：网关只接受 Host 与已选 LAN 地址（或回环地址）及端口匹配的请求，拒绝跨站 `Sec-Fetch-Site: cross-site` 和不同源的 `Origin`。这降低 DNS rebinding/CSRF 风险，但不能替代网络层隔离。
+- **Host/Origin 防护**：网关只接受 Host 与已选 LAN 地址（或回环地址）及端口匹配的请求，拒绝跨站 `Sec-Fetch-Site: cross-site` 和不同源的 `Origin`。扫码或从设置页外链打开 `/lan/`、`/remote/` 的顶层 GET/HEAD 导航以及直接 `/?token=` 登录 GET 是例外：浏览器会把手机相机扫码或跨站链接标为 `cross-site`，若一律拒绝会导致入口页 403；这些入口页本身是公开、无脚本的 HTML。所有 API、WebSocket 和 POST 表单仍要求严格同源。这降低 DNS rebinding/CSRF 风险，但不能替代网络层隔离。
 - **浏览器设备主动访问**：本插件不修改 DSH 的 `trustedHosts`、不写入其他插件配置，也不绕过 DSH 的认证；唯一新增的信任面是网关运行期间对自身 `IP:端口` 的 `webserver/authorize` 放行。
 - **仅 IPv4**：局域网地址发现仅支持非回环 IPv4 地址，忽略 `127.*`、`169.254.*` 与 IPv6。多个私网地址时自动排序，VPN/虚拟网卡可能也会出现在下拉列表中，请选择手机实际可达的地址。
 - **非私网地址警示**：不在 RFC 1918 私网范围内的 IPv4 地址（例如部分 VPN 网卡地址）仍可能作为可选地址出现，但下拉列表会将其标注为“非私网地址”，设置页会显示额外警示；只有确认该网络可信时才使用。
@@ -232,6 +232,7 @@ FRP 认证 token **不写入 profile 配置**，而是保存为 DSH 凭据记录
 
 - **公网入口是所有者级入口**：`/remote/` 需要 DSH 启动令牌。该令牌在 DSH 进程重启前可重复使用，不是一次性邀请码；拿到它的人等同于所有者。请只在 HTTPS 下输入，不要通过聊天或公共设备传递。若不慎泄露，重启 DSH 使旧启动令牌失效。
 - **公网页面不内嵌 token**：`/remote/` 的 CSP 禁止脚本，表单通过 `POST /remote/auth` 提交；页面不输出 DSH 启动令牌，不做自动提交/自动跳转。直接 `/?token=…` 是用户明确允许的登录方式，无法阻止访问者把令牌放进自己浏览器的地址栏。
+- **扫码/外链与 CSRF**：入口页（`/lan/`、`/remote/`）与直接 `/?token=…` 的顶层 GET/HEAD 导航不会因 `Sec-Fetch-Site: cross-site` 被误拦；`POST /remote/auth`、全部 API 与 WebSocket 仍严格拒绝跨站标记和错误 `Origin`。
 - **令牌与 Cookie 不进入日志**：只记录事件类型、来源 IP、公网 Host 与短原因（如 `invalid_token`、`status_401`）。日志文件在本机 DSH 数据目录，公网 Host 的日志 API 返回 403；设置页在公网访问时隐藏日志卡片。日志包含来源 IP，属于访问者隐私数据，请按需清理。
 - **frps token 的保存**：token 存在 DSH credentials 记录中；启动 frpc 时才会写入本地运行时 TOML（仅运行期间存在，停用后尽力删除，含 token，请勿提交/分享该文件）。状态 API、README 和日志不包含该 token。
 - **IP 证书与 TLS**：公网 HTTPS 在 Nginx 终止；网关只接受公网 host 的 `https:` Origin，并给下游 DSH 会话 Cookie 补上 `Secure`。frpc 到 frps 的连接强制 TLS，但 frps 的认证 token 仍应使用高强度随机值并只保存在服务器和 DSH 凭据中。

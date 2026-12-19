@@ -163,6 +163,13 @@ test('LAN gateway proxies HTTP, SSE and upgrades with Host/Origin admission', as
 
       const forbidden = await request(lanPort, { path: '/lan/', headers: { host: `evil.example:${lanPort}` } })
       assert.equal(forbidden.status, 403)
+
+      // Scanning the LAN QR with a phone camera is a cross-site top-level
+      // navigation; the safe button portal must still render.
+      const scanned = await request(lanPort, {
+        path: '/lan/', headers: { host, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' },
+      })
+      assert.equal(scanned.status, 200)
     })
 
     await t.test('HTTP proxy preserves Host, Cookie, Origin, path and body', async () => {

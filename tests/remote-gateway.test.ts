@@ -41,6 +41,7 @@ function formHeaders(ip = '203.0.113.9'): Record<string, string> {
   return {
     host: PUBLIC_HOST,
     origin: `https://${PUBLIC_HOST}`,
+    'sec-fetch-site': 'same-origin',
     'content-type': 'application/x-www-form-urlencoded',
     'x-real-ip': ip,
   }
@@ -112,6 +113,39 @@ test('public FRP authority: manual-token page, token exchange, direct-token logg
       assert.equal(redirect.headers.location, '/remote/')
     })
 
+    await t.test('QR scanner / external-link navigation gets the portal instead of 403', async () => {
+      const scannerHeaders = {
+        host: PUBLIC_HOST,
+        'sec-fetch-site': 'cross-site',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-user': '?1',
+        'sec-fetch-dest': 'document',
+        'x-real-ip': '203.0.113.9',
+      }
+      const scanned = await request(port, { path: '/remote/', headers: scannerHeaders })
+      assert.equal(scanned.status, 200)
+      assert.match(scanned.body, /action="\/remote\/auth"/u)
+      // Opening the displayed "Open entry page" link from the local DSH
+      // settings origin is a cross-site GET; the public portal must still render.
+      const fromSettings = await request(port, {
+        path: '/remote/',
+        headers: { ...scannerHeaders, origin: 'http://127.0.0.1:3080' },
+      })
+      assert.equal(fromSettings.status, 200)
+      // The relaxation must not leak to APIs or state-changing requests.
+      const api = await request(port, { path: '/api/lan-service/state', headers: scannerHeaders })
+      assert.equal(api.status, 403)
+      const post = await request(port, {
+        method: 'POST', path: '/remote/auth',
+        headers: { ...scannerHeaders, 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'token=good-token',
+      })
+      assert.equal(post.status, 403)
+      // A direct token login link is allowed even from a cross-site navigation.
+      const direct = await request(port, { path: '/?token=good-token', headers: scannerHeaders })
+      assert.equal(direct.status, 303)
+    })
+
     await t.test('public authority cannot open the LAN auto-login page or logs API', async () => {
       for (const path of ['/lan', '/lan/', '/lan/index.html']) {
         const response = await request(port, { path, headers: publicHeaders })
@@ -123,13 +157,14 @@ test('public FRP authority: manual-token page, token exchange, direct-token logg
       assert.equal(logsClear.status, 403)
     })
 
-    await t.test('cross-origin and wrong-scheme public requests are refused', async () => {
-      const crossOrigin = await request(port, {
-        path: '/remote/', headers: { host: PUBLIC_HOST, origin: 'https://evil.example' },
+    await t.test('cross-origin API and wrong-scheme authenticated requests are refused', async () => {
+      const api = await request(port, {
+        path: '/api/lan-service/state',
+        headers: { host: PUBLIC_HOST, origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
       })
-      assert.equal(crossOrigin.status, 403)
+      assert.equal(api.status, 403)
       const wrongScheme = await request(port, {
-        path: '/remote/', headers: { host: PUBLIC_HOST, origin: `http://${PUBLIC_HOST}` },
+        path: '/', headers: { host: PUBLIC_HOST, origin: `http://${PUBLIC_HOST}` },
       })
       assert.equal(wrongScheme.status, 403)
     })

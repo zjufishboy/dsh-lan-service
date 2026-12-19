@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isLanHostAllowed, isSafeBrowserRequest, readHeader } from '../src/host/trust.ts'
+import { isLanHostAllowed, isSafeBrowserRequest, isSafeGatewayRequest, readHeader } from '../src/host/trust.ts'
 
 test('isLanHostAllowed accepts only the LAN address or allowed loopback on the exact port', () => {
   assert.equal(isLanHostAllowed('192.168.31.78:3081', '192.168.31.78', 3081), true)
@@ -40,4 +40,20 @@ test('isSafeBrowserRequest rejects cross-site and mismatched origins but allows 
   assert.equal(isSafeBrowserRequest({
     host: '106.15.2.253', origin: 'http://106.15.2.253',
   }, 'https'), false)
+})
+
+test('entry-portal navigations from a QR scanner or external link are allowed without weakening APIs', () => {
+  const crossSite = { host: '106.15.2.253', 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' }
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/remote/'), true)
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/remote'), true)
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'HEAD', '/remote/'), true)
+  assert.equal(isSafeGatewayRequest({ ...crossSite, origin: 'http://127.0.0.1:3080' }, 'https', 'remote', 'GET', '/remote/'), true)
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/?token=abc'), true)
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'POST', '/remote/auth'), false)
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/'), false)
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/api/lan-service/state'), false)
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/lan/'), false)
+  assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/remote/../../api/x'), false)
+  assert.equal(isSafeGatewayRequest(crossSite, 'http', 'lan', 'GET', '/lan/'), true)
+  assert.equal(isSafeGatewayRequest(crossSite, 'http', 'lan', 'GET', '/api/lan-service/logs'), false)
 })
