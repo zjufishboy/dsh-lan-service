@@ -1,6 +1,6 @@
 {
   "name": "@zjufishboy/dsh-lan-service",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "DeepSeek Harness plugin for LAN access and optional FRP remote access, with QR entry pages and local-only login logs.",
   "license": "MIT",
   "author": "zjufishboy",

@@ -97,14 +97,24 @@ export function isSafeGatewayRequest(
   pathAndQuery: string,
 ): boolean {
   if (isSafeBrowserRequest(headers, expectedScheme)) return true
-  const upper = (method ?? 'GET').toUpperCase()
-  if (upper !== 'GET' && upper !== 'HEAD') return false
   let url: URL
   try {
     url = new URL(pathAndQuery, 'http://gateway.invalid')
   } catch {
     return false
   }
+  const upper = (method ?? 'GET').toUpperCase()
+  // Chrome/Firefox send `Origin: null` on a same-origin form POST when the
+  // response used Referrer-Policy: no-referrer (the public portal deliberately
+  // does). Fetch Metadata still proves the submission came from this origin.
+  if (kind === 'remote' && upper === 'POST' && url.pathname === '/remote/auth'
+    && readHeader(headers, 'origin') === 'null'
+    && readHeader(headers, 'sec-fetch-site')?.toLowerCase() === 'same-origin') {
+    const mode = readHeader(headers, 'sec-fetch-mode')?.toLowerCase()
+    const dest = readHeader(headers, 'sec-fetch-dest')?.toLowerCase()
+    if ((mode === undefined || mode === 'navigate') && (dest === undefined || dest === 'document')) return true
+  }
+  if (upper !== 'GET' && upper !== 'HEAD') return false
   if (url.pathname === '/' && url.searchParams.has('token')) return true
   if (kind === 'remote') {
     return url.pathname === '/remote' || url.pathname === '/remote/' || url.pathname === '/remote/index.html'

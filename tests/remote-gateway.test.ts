@@ -189,6 +189,24 @@ test('public FRP authority: manual-token page, token exchange, direct-token logg
       assert.equal(last?.host, PUBLIC_HOST)
     })
 
+    await t.test('same-origin no-referrer form POST with Origin: null is accepted', async () => {
+      const response = await request(port, {
+        method: 'POST',
+        path: '/remote/auth',
+        headers: {
+          ...formHeaders('203.0.113.13'),
+          origin: 'null',
+          'sec-fetch-site': 'same-origin',
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document',
+        },
+        body: new URLSearchParams({ token: 'good-token' }).toString(),
+      })
+      assert.equal(response.status, 303)
+      assert.equal(response.headers.location, '/')
+      assert.match(String(response.headers['set-cookie']), /;\s*Secure/u)
+    })
+
     await t.test('full login link is accepted too', async () => {
       const response = await request(port, {
         method: 'POST',

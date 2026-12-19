@@ -49,6 +49,17 @@ test('entry-portal navigations from a QR scanner or external link are allowed wi
   assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'HEAD', '/remote/'), true)
   assert.equal(isSafeGatewayRequest({ ...crossSite, origin: 'http://127.0.0.1:3080' }, 'https', 'remote', 'GET', '/remote/'), true)
   assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/?token=abc'), true)
+  // Chrome sends this on our no-referrer form: same-origin Fetch Metadata but
+  // an opaque Origin value. Only the exact remote auth POST gets this exception.
+  const noReferrerForm = {
+    host: '106.15.2.253', origin: 'null', 'sec-fetch-site': 'same-origin',
+    'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document',
+  }
+  assert.equal(isSafeGatewayRequest(noReferrerForm, 'https', 'remote', 'POST', '/remote/auth'), true)
+  assert.equal(isSafeGatewayRequest({ ...noReferrerForm, 'sec-fetch-site': 'cross-site' }, 'https', 'remote', 'POST', '/remote/auth'), false)
+  assert.equal(isSafeGatewayRequest({ ...noReferrerForm, 'sec-fetch-mode': 'cors' }, 'https', 'remote', 'POST', '/remote/auth'), false)
+  assert.equal(isSafeGatewayRequest({ ...noReferrerForm, origin: 'https://evil.example' }, 'https', 'remote', 'POST', '/remote/auth'), false)
+  assert.equal(isSafeGatewayRequest(noReferrerForm, 'https', 'remote', 'POST', '/api/lan-service/state'), false)
   assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'POST', '/remote/auth'), false)
   assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/'), false)
   assert.equal(isSafeGatewayRequest(crossSite, 'https', 'remote', 'GET', '/api/lan-service/state'), false)
